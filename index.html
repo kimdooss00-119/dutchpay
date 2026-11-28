@@ -225,8 +225,8 @@ details summary{cursor:pointer;font-size:14px;color:var(--acc);margin-top:4px;mi
 
   <div id="emptyApp" class="card empty" hidden>
     <h2>아직 여행이 없어요</h2>
-    <p>새 여행을 만들고 함께 간 사람과 카드 내역 캡처를 올려 보세요.</p>
-    <button class="btn pri" id="firstTrip">새 여행 만들기</button>
+    <p>새 여행을 만들거나, 받은 공유 링크나 데이터 파일로 불러와 보세요.</p>
+    <div class="addrow" style="justify-content:center"><button class="btn pri" id="firstTrip">새 여행 만들기</button><button class="btn" id="pasteBtn2">받은 링크 열기</button><button class="btn" id="imp2">데이터 파일 불러오기</button></div>
   </div>
 </div>
 <div class="bulk" id="bulk" hidden>
@@ -271,7 +271,7 @@ function lsSave(){try{localStorage.setItem(LS,JSON.stringify(trips))}catch(e){}}
 function remember(){try{localStorage.setItem(LSC,cur||'')}catch(e){}}
 function recall(){try{return localStorage.getItem(LSC)}catch(e){return null}}
 const dirty=()=>T&&JSON.stringify(T)!==lastSent;
-function change(full){if(!T)return;T.updatedAt=Date.now();if(T.sample)T.sample=false;trips[cur]=T;
+function change(full){if(!T)return;hideShare();T.updatedAt=Date.now();if(T.sample)T.sample=false;trips[cur]=T;
   if(full)renderAll();else renderStats();
   status(readonly?'보기 전용 — 변경이 저장되지 않아요':'저장 중…');clearTimeout(timer);timer=setTimeout(flush,700)}
 async function flush(){timer=null;if(!T||readonly)return;
@@ -286,7 +286,7 @@ async function flush(){timer=null;if(!T||readonly)return;
   writing=false;if(id===cur&&dirty()&&!readonly&&!timer)timer=setTimeout(flush,700)}
 async function put(id,body){try{await db.collection('trips').doc(id).set(body)}catch(e){if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,600+Math.random()*900));await db.collection('trips').doc(id).set(body)}else throw e}}
 
-function pick(id){cur=id;T=trips[id]?clone(trips[id]):null;lastSent=T?JSON.stringify(T):'';remember();renderAll()}
+function pick(id){cur=id;hideShare();T=trips[id]?clone(trips[id]):null;lastSent=T?JSON.stringify(T):'';remember();renderAll()}
 function newest(){return Object.keys(trips).sort((a,b)=>trips[b].updatedAt-trips[a].updatedAt)[0]||null}
 function createTrip(){const id='t'+uid();trips[id]=blank();pick(id);change(true);$('#tripName').focus();$('#tripName').select()}
 
@@ -471,6 +471,7 @@ JSON만 출력: {"items":[{"date":"2026-11-21","place":"가맹점명","amount":1
 $('#qClear').onclick=()=>{$('#queue').querySelectorAll('.q').forEach(r=>{const im=r.querySelector('img');im&&URL.revokeObjectURL(im.src);r.remove()})};
 const qObs=new MutationObserver(()=>{$('#qh').hidden=$('#queue').children.length<2});qObs.observe($('#queue'),{childList:true});
 /* ---------- 시작 ---------- */
+function hideShare(){const sp=document.getElementById('sharePanel');if(sp&&!sp.hidden){sp.hidden=true;const u=document.getElementById('shareUrl');if(u)u.value=''}}
 /* ---------- 공유 링크 ---------- */
 function b64u(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function ub64(str){str=str.replace(/-/g,'+').replace(/_/g,'/');while(str.length%4)str+='=';const b=atob(str),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
@@ -520,7 +521,7 @@ async function openCode(code){let d;try{d=await dec(code)}catch(e){modal('공유
   else modal('공유받은 여행',[head,sent].filter(x=>x.t),[{t:'열기',pri:1,fn:()=>addNew(true)},{t:'취소',ghost:1}])}
 window.addEventListener('hashchange',checkHash);
 function openPaste(){const m=$('#pasteModal');$('#pasteIn').value='';$('#pasteErr').textContent='';m.hidden=false;$('#pasteIn').focus()}
-$('#pasteBtn').onclick=openPaste;$('#pasteCancel').onclick=()=>$('#pasteModal').hidden=true;
+$('#pasteBtn').onclick=openPaste;$('#pasteBtn2').onclick=openPaste;$('#imp2').onclick=()=>$('#impFile').click();$('#pasteCancel').onclick=()=>$('#pasteModal').hidden=true;
 $('#pasteOk').onclick=()=>{const c=extractCode($('#pasteIn').value);if(!c){$('#pasteErr').textContent='공유 링크를 찾지 못했어요. 받은 메시지나 링크를 통째로 붙여넣어 주세요.';return}$('#pasteModal').hidden=true;openCode(c)};
 $('#keyIn').addEventListener('focus',e=>{if(e.target.value.startsWith('••'))e.target.value=''});
 $('#provSel').onchange=()=>{lsSet(PROV,$('#provSel').value);renderAI();maskKey()};
