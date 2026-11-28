@@ -96,6 +96,32 @@ select,input{min-height:44px;border:1px solid var(--line);background:var(--paper
 .aig{display:grid;gap:10px;padding:6px 0 10px}.aig label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .ok{color:#1f7a4d}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ok{color:#6fd3a0}}:root[data-theme=dark] .ok{color:#6fd3a0}.no{color:var(--hot)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.vw{max-width:720px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+.vhero{background:linear-gradient(160deg,#2f6ff0,#1a4fc4);color:#fff;border-radius:20px;padding:clamp(20px,4vw,32px);margin-bottom:18px;position:relative;overflow:hidden}
+.vhero::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:12px;background:radial-gradient(circle 7px at 10px 12px,var(--bg) 98%,#0000) 0 0/20px 12px repeat-x}
+.vtag{display:inline-block;font-size:13px;font-weight:700;background:#ffffff26;border-radius:999px;padding:3px 12px;margin-bottom:10px}
+.vhero h1{color:#fff;margin:0 0 6px}
+.vsub{font-size:14px;opacity:.88}
+.vtot{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:18px 0 4px}.vtot span{font-size:15px;opacity:.9}.vtot b{font-size:clamp(36px,8vw,52px);line-height:1;letter-spacing:-.02em}
+.vcard{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,24px);margin-bottom:16px}
+.vwho .pp{min-height:40px;font-size:15px;padding:4px 16px}
+.vme{margin-top:14px;border-top:2px dashed var(--line);padding-top:14px}
+.vme-h{font-size:15px;color:var(--mute);margin-bottom:8px}.vme-h b{color:var(--ink);font-size:18px}
+.vact{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 14px;border-radius:12px;background:var(--bg);margin-bottom:8px;font-size:16px}
+.vact b{font-size:24px}.vact.out b{color:var(--hot)}.vact.in b{color:var(--acc)}
+.vme-s{font-size:14px;color:var(--mute)}
+.vtx{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px dotted var(--line);font-size:17px}
+.vtx:last-of-type{border-bottom:0}.vfrom,.vto{font-weight:700}.varr{color:var(--mute)}.vtx b{color:var(--hot);font-size:19px}
+.vday+.vday{margin-top:18px}
+.vdh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-bottom:8px;border-bottom:2px solid var(--acc);margin-bottom:4px}
+.vdh>b{font-size:17px}.vdh b.sat{color:var(--acc)}.vdh b.sun{color:var(--hot)}.vdh>.num{margin-left:auto;font-size:14px;color:var(--mute)}.vdh>.num b{color:var(--ink);font-size:16px}
+.vrow{padding:11px 0;border-bottom:1px solid var(--line)}.vrow:last-child{border-bottom:0}.vrow.dim{opacity:.42}
+.vr1{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.vpl{font-weight:500}.vr1 b{font-size:16px}
+.vr2{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute);margin-top:2px}
+.vppl{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.vppl span{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--acc-soft)}.vppl span.me{background:var(--acc);color:var(--acc-ink);font-weight:700}
+.vfoot{text-align:center;display:grid;gap:8px;justify-items:center;margin-top:24px}.vlink{color:var(--acc);font-size:14px}
+.vsub span,.vme-s span{white-space:nowrap}
+
 .sharep{display:grid;gap:8px;margin-top:12px}.sharep textarea{width:100%;min-height:84px;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);word-break:break-all}
 .modal{position:fixed;inset:0;background:#0007;display:grid;place-items:center;z-index:20;padding:16px}.mbox{background:var(--paper);border-radius:16px;padding:22px;max-width:460px;width:100%;box-shadow:0 20px 60px #0005}.mbox p{margin:6px 0}#inInfo p:first-child{font-weight:700;font-size:17px}
 .bulk input{min-height:42px}
@@ -140,6 +166,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--acc);margin-top:4px;mi
 </style>
 </head>
 <body>
+<div id="view" hidden></div>
 <div class="wrap">
   <header class="top">
     <div><h1>더치페이</h1><p class="sub" style="margin:6px 0 0">여행·모임 경비를 1/N로 정산해요</p></div>
@@ -215,9 +242,9 @@ details summary{cursor:pointer;font-size:14px;color:var(--acc);margin-top:4px;mi
         <div id="tx"></div>
         <hr class="rule">
         <button class="btn pri" id="copy" style="width:100%">정산 결과 복사 (단톡방에 붙여넣기)</button>
-        <div class="tools"><button class="btn pri" id="shareBtn">공유 링크 만들기</button><button class="btn" id="exp">데이터 파일로 저장</button><button class="btn" id="imp">데이터 파일 불러오기</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
-        <div id="sharePanel" class="sharep" hidden><textarea id="shareUrl" readonly aria-label="공유 링크"></textarea><div class="addrow"><button class="btn pri" id="shareCopy">링크 복사</button><button class="btn" id="shareSend" hidden>바로 보내기</button></div><p class="note" id="shareNote"></p></div>
-        <p class="note">공유 링크를 보내면 받은 사람이 같은 여행을 열어 고칠 수 있어요. 고친 사람이 다시 링크를 보내면, 같은 여행인지 알아보고 내용을 바꿀지 물어봐요.</p>
+        <div class="tools"><button class="btn pri" id="viewBtn">정산 확인용 링크</button><button class="btn" id="shareBtn">편집용 링크</button><button class="btn" id="exp">데이터 파일로 저장</button><button class="btn" id="imp">데이터 파일 불러오기</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+        <div id="sharePanel" class="sharep" hidden><b id="shareKind"></b><textarea id="shareUrl" readonly aria-label="공유 링크"></textarea><div class="addrow"><button class="btn pri" id="shareCopy">링크 복사</button><button class="btn" id="shareSend" hidden>바로 보내기</button></div><p class="note" id="shareNote"></p></div>
+        <p class="note"><b>정산 확인용 링크</b>는 고칠 수 없는 정산서 화면으로 열려요. <b>편집용 링크</b>는 받은 사람도 같은 여행을 열어 고칠 수 있고, 고쳐서 다시 보내 주면 내용을 바꿀지 물어봐요.</p>
         <textarea id="copyBox" hidden readonly style="width:100%;min-height:160px;margin-top:10px;font-size:13px"></textarea>
       </section>
     </aside>
@@ -491,16 +518,16 @@ async function dec(code){code=code.replace(/\s+/g,'');const k=code[0];
     let raw;try{raw=await unzip(ub64(b))}catch(e){if(e&&e.code)throw e;throw {code:'trunc'}}return unpack(JSON.parse(new TextDecoder().decode(raw)))}
   if(k==='z'||k==='j'){let u;try{u=ub64(code.slice(1));if(k==='z')u=await unzip(u);return (JSON.parse(new TextDecoder().decode(u))||{}).trip}catch(e){if(e&&e.code==='old')throw e;throw {code:'trunc'}}}
   throw {code:'bad'}}
-function extractCode(text){const t=String(text||'').replace(/\s+/g,'');const m=/#t=([A-Za-z0-9_.\-]+)/.exec(t)||/^([yzj][A-Za-z0-9_.\-]{16,})$/.exec(t);return m?m[1]:null}
+function extractCode(text){const t=String(text||'').replace(/\s+/g,'');const v=/#v=([A-Za-z0-9_.\-]+)/.exec(t);if(v)return 'V:'+v[1];const m=/#t=([A-Za-z0-9_.\-]+)/.exec(t)||/^([yzj][A-Za-z0-9_.\-]{16,})$/.exec(t);return m?m[1]:null}
 const isFile=location.protocol==='file:';
 $('#shareBtn').onclick=async()=>{if(!T)return;if(!T.sid){T.sid=uid();change(false)}
   const url=location.href.split('#')[0]+'#t='+await enc(T);
-  $('#shareUrl').value=url;$('#sharePanel').hidden=false;$('#shareSend').hidden=!navigator.share;
+  $('#shareUrl').value=url;$('#sharePanel').hidden=false;$('#shareSend').hidden=!navigator.share;$('#shareSend').dataset.kind='edit';$('#shareKind').textContent='편집용 링크 (받은 사람도 고칠 수 있어요)';
   $('#shareNote').textContent=isFile?'지금은 컴퓨터에 저장된 파일로 열어서, 다른 사람은 이 링크를 열 수 없어요. GitHub Pages 주소로 열고 다시 만들어 주세요.':`링크 길이 ${url.length.toLocaleString()}자 · 받은 사람이 열면 이 여행이 그대로 열려요. 내역을 고친 뒤에는 링크를 다시 만들어 보내 주세요. 링크 안에 내역이 들어 있으니 함께 정산할 사람에게만 보내세요.`;
   $('#sharePanel').scrollIntoView({block:'nearest'})};
 $('#shareCopy').onclick=async()=>{const v=$('#shareUrl').value;try{await navigator.clipboard.writeText(v);toast('공유 링크를 복사했어요');return}catch(e){}
   const ta=$('#shareUrl');ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}toast(ok?'공유 링크를 복사했어요':'링크를 길게 눌러 복사해 주세요')};
-$('#shareSend').onclick=async()=>{try{await navigator.share({title:T.name+' 정산',text:`[${T.name}] 더치페이 정산 내역이에요. 링크가 안 열리면 이 메시지를 통째로 복사해서 더치페이의 ‘받은 링크 열기’에 붙여넣어 주세요.`,url:$('#shareUrl').value})}catch(e){}};
+$('#shareSend').onclick=async()=>{const v=$('#shareSend').dataset.kind==='view';try{await navigator.share({title:T.name+(v?' 정산 확인':' 정산'),text:v?`[${T.name}] 정산 결과예요. 내 이름을 누르면 보낼 돈을 바로 볼 수 있어요.`:`[${T.name}] 더치페이 정산 내역이에요. 링크가 안 열리면 이 메시지를 통째로 복사해서 더치페이의 ‘받은 링크 열기’에 붙여넣어 주세요.`,url:$('#shareUrl').value})}catch(e){}};
 function clearHash(){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}}
 function modal(title,lines,buttons){const m=$('#inModal');$('#inTitle').textContent=title;const info=$('#inInfo');info.textContent='';
   lines.forEach(l=>{const p=document.createElement('p');p.textContent=l.t;if(l.warn)p.className='note';info.append(p)});
@@ -519,10 +546,55 @@ async function openCode(code){let d;try{d=await dec(code)}catch(e){modal('공유
       [{t:'받은 내용으로 바꾸기',pri:1,fn:()=>{t.updatedAt=Date.now();trips[mine]=t;pick(mine);lsSave();toast('받은 내용으로 바꿨어요',()=>{trips[mine]=old;pick(mine);lsSave()})}},
        {t:'따로 새 여행으로 추가',fn:()=>addNew(false)},{t:'취소',ghost:1}])}
   else modal('공유받은 여행',[head,sent].filter(x=>x.t),[{t:'열기',pri:1,fn:()=>addNew(true)},{t:'취소',ghost:1}])}
-window.addEventListener('hashchange',checkHash);
+window.addEventListener('hashchange',()=>{const h=location.hash;if(h.startsWith('#v='))openView(h.slice(3));else if(VIEW)location.reload();else checkHash()});
 function openPaste(){const m=$('#pasteModal');$('#pasteIn').value='';$('#pasteErr').textContent='';m.hidden=false;$('#pasteIn').focus()}
 $('#pasteBtn').onclick=openPaste;$('#pasteBtn2').onclick=openPaste;$('#imp2').onclick=()=>$('#impFile').click();$('#pasteCancel').onclick=()=>$('#pasteModal').hidden=true;
-$('#pasteOk').onclick=()=>{const c=extractCode($('#pasteIn').value);if(!c){$('#pasteErr').textContent='공유 링크를 찾지 못했어요. 받은 메시지나 링크를 통째로 붙여넣어 주세요.';return}$('#pasteModal').hidden=true;openCode(c)};
+$('#pasteOk').onclick=()=>{const c=extractCode($('#pasteIn').value);if(!c){$('#pasteErr').textContent='공유 링크를 찾지 못했어요. 받은 메시지나 링크를 통째로 붙여넣어 주세요.';return}$('#pasteModal').hidden=true;if(c.startsWith('V:'))location.hash='v='+c.slice(2);else openCode(c)};
+/* ---------- 정산 확인용(보기 전용) 화면 ---------- */
+let VIEW=false,vMe=null;
+async function openView(code){let d;
+  try{d=await dec(code)}catch(e){VIEW=false;showViewShell(false);modal('정산 확인 링크를 열 수 없어요',[{t:failMsg(e)}],[{t:'닫기',pri:1}]);return}
+  const t=norm(d);VIEW=true;T=t;cur=null;showViewShell(true);
+  try{vMe=localStorage.getItem('dp-me-'+t.sid)}catch(e){vMe=null}if(!t.members.includes(vMe))vMe=null;
+  document.title=t.name+' · 정산 확인';renderView();window.scrollTo(0,0)}
+function showViewShell(on){$('#view').hidden=!on;document.querySelector('.wrap').hidden=on;$('#bulk').hidden=true}
+function dLabel(d){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');if(!m)return {t:'날짜 없음',c:''};const w=new Date(+m[1],m[2]-1,+m[3]).getDay();return {t:`${+m[2]}월 ${+m[3]}일 (${WD[w]})`,c:w===6?'sat':w===0?'sun':''}}
+function renderView(){const {P,total,unassigned}=calc(),ms=T.members,tx=transfers(P),list=sorted();
+  const dates=[...new Set(list.map(i=>i.date).filter(Boolean))],first=dates[0],last=dates[dates.length-1];
+  const range=first?(first===last?dLabel(first).t:`${dLabel(first).t} ~ ${dLabel(last).t}`):'';
+  const nights=first&&last?Math.round((Date.parse(last)-Date.parse(first))/864e5):0;
+  const max=Math.max(1,...ms.map(m=>P[m].owe));
+  let me='';
+  if(vMe&&P[vMe]){const p=P[vMe],bal=Math.round(p.paid-p.owe),mine=tx.filter(x=>x.from===vMe||x.to===vMe);
+    me=`<section class="vme"><div class="vme-h"><b>${esc(vMe)}</b>님의 정산</div>
+      ${mine.length?mine.map(x=>x.from===vMe?`<div class="vact out"><span>${esc(x.to)}에게 보낼 돈</span><b class="num">${won(x.v)}</b></div>`:`<div class="vact in"><span>${esc(x.from)}에게 받을 돈</span><b class="num">${won(x.v)}</b></div>`).join(''):`<div class="vact"><span>${bal===0?'주고받을 돈이 없어요':'보낼 돈 계산에서 빠진 내역이 있어요'}</span></div>`}
+      <div class="vme-s"><span>내 부담 ${won(p.owe)}</span> · <span>내가 결제 ${won(p.paid)}</span> · <span>함께한 곳 ${p.list.length}곳</span></div>
+      <details><summary>내가 함께한 곳 보기</summary><ul class="pl">${p.list.map(l=>`<li><span class="num">${esc(shortDate(l.date))}</span><span>${esc(l.place)}</span><span class="num">${won(l.share)}<small>${won(l.amount)} ÷ ${l.n}</small></span></li>`).join('')}</ul></details></section>`}
+  const groups=[];list.forEach(it=>{let g=groups[groups.length-1];if(!g||g.date!==it.date)groups.push(g={date:it.date,items:[]});g.items.push(it)});
+  const base=first?Date.parse(first):0;
+  $('#view').innerHTML=`<div class="vw">
+  <header class="vhero"><div class="vtag">정산 확인용 · 보기 전용</div><h1>${esc(T.name)}</h1>
+    <div class="vsub">${[range,nights?`${nights}박 ${nights+1}일`:'',ms.length+'명',T.items.length+'건'].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join(' · ')}</div>
+    <div class="vtot"><span>총 지출</span><b class="num">${won(total)}</b></div>
+    <div class="vsub num">1인 평균 ${won(ms.length?total/ms.length:0)}${unassigned?` · 인원 미지정 ${won(unassigned)}`:''}</div></header>
+  <section class="vcard"><h2>내 이름을 눌러 보세요</h2><div class="who vwho">${ms.map(m=>`<button class="pp" data-vme="${esc(m)}" aria-pressed="${m===vMe}">${esc(m)}</button>`).join('')}</div>${me}</section>
+  <section class="vcard"><h2>보낼 돈</h2>${tx.length?tx.map(x=>`<div class="vtx"><span class="vfrom">${esc(x.from)}</span><span class="varr" aria-hidden="true">→</span><span class="vto">${esc(x.to)}</span><b class="num">${won(x.v)}</b></div>`).join(''):'<p class="sub">주고받을 돈이 없어요.</p>'}
+    ${T.items.some(i=>!i.payer&&i.amount&&i.people.length)?'<p class="note">결제자가 정해지지 않은 내역은 보낼 돈 계산에서 빠져 있어요.</p>':''}</section>
+  <section class="vcard"><h2>사람별 부담액</h2>${ms.map(m=>{const p=P[m],bal=Math.round(p.paid-p.owe);return `<div class="pc"><div class="pch"><b>${esc(m)}</b><span class="num">${won(p.owe)}</span></div><div class="bar"><i style="width:${(p.owe/max*100).toFixed(1)}%"></i></div><div class="pcs num">결제 ${won(p.paid)} · ${bal>0?'받을 돈 '+won(bal):bal<0?'낼 돈 '+won(-bal):'정산 끝'} · ${p.list.length}곳</div></div>`}).join('')}</section>
+  <section class="vcard"><h2>날짜별 사용 내역</h2>${groups.map(g=>{const L=dLabel(g.date),tot=g.items.reduce((a,x)=>a+x.amount,0),dn=g.date&&base?Math.round((Date.parse(g.date)-base)/864e5)+1:0;
+    return `<div class="vday"><div class="vdh">${dn?`<span class="dn">${dn}일차</span>`:''}<b class="${L.c}">${esc(L.t)}</b><span class="num">${g.items.length}건 · <b>${won(tot)}</b></span></div>
+    ${g.items.map(it=>{const s=shares(it),n=Object.keys(s).length,v=Object.values(s);return `<div class="vrow${vMe&&!it.people.includes(vMe)?' dim':''}"><div class="vr1"><span class="vpl">${esc(it.place||'(장소 없음)')}</span><b class="num">${won(it.amount)}</b></div>
+      <div class="vr2">${n?`<span class="num">${n}명 · 1인 ${won(Math.min(...v))}${Math.max(...v)!==Math.min(...v)?'~':''}</span>`:'<span>인원 미지정</span>'}${it.payer?`<span>결제 ${esc(it.payer)}</span>`:''}</div>
+      <div class="vppl">${T.members.filter(m=>it.people.includes(m)).map(m=>`<span class="${m===vMe?'me':''}">${esc(m)}</span>`).join('')}</div></div>`}).join('')}</div>`}).join('')}</section>
+  <footer class="vfoot"><button class="btn pri" id="vCopy">정산 결과 복사</button><p class="note">이 화면은 정산을 확인하는 용도라 여기서 고칠 수 없어요. 내역이 다르면 정산 담당에게 알려 주세요.</p><a class="vlink" href="${esc(location.pathname)}">더치페이 열기</a></footer></div>`}
+$('#view').addEventListener('click',async e=>{const b=e.target.closest('[data-vme]');if(b){vMe=vMe===b.dataset.vme?null:b.dataset.vme;try{vMe?localStorage.setItem('dp-me-'+T.sid,vMe):localStorage.removeItem('dp-me-'+T.sid)}catch(err){}renderView();return}
+  if(e.target.id==='vCopy'){const txt=summary();try{await navigator.clipboard.writeText(txt);toast('정산 결과를 복사했어요')}catch(err){toast('복사가 막혀 있어요')}}});
+$('#viewBtn').onclick=async()=>{if(!T)return;if(!T.sid){T.sid=uid();change(false)}
+  const url=location.href.split('#')[0]+'#v='+await enc(T);
+  $('#shareUrl').value=url;$('#sharePanel').hidden=false;$('#shareSend').hidden=!navigator.share;$('#shareSend').dataset.kind='view';
+  $('#shareKind').textContent='정산 확인용 링크 (보기 전용)';
+  $('#shareNote').textContent=isFile?'지금은 컴퓨터에 저장된 파일로 열어서, 다른 사람은 이 링크를 열 수 없어요. GitHub Pages 주소로 열고 다시 만들어 주세요.':`링크 길이 ${url.length.toLocaleString()}자 · 받은 사람에게는 고칠 수 없는 정산서 화면이 열려요. 자기 이름을 누르면 보낼 돈과 함께한 곳만 모아 보여 줘요. 내역을 고친 뒤에는 링크를 다시 만들어 보내 주세요.`;
+  $('#sharePanel').scrollIntoView({block:'nearest'})};
 $('#keyIn').addEventListener('focus',e=>{if(e.target.value.startsWith('••'))e.target.value=''});
 $('#provSel').onchange=()=>{lsSet(PROV,$('#provSel').value);renderAI();maskKey()};
 $('#keySave').onclick=()=>{const v=$('#keyIn').value.trim(),P=prov();
@@ -540,7 +612,8 @@ $('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
   try{const j=JSON.parse(await f.text());const d=j&&j.trip?j.trip:j;if(!d||!Array.isArray(d.members))throw 0;
     const id='t'+uid();trips[id]=norm(d);trips[id].sample=false;trips[id].updatedAt=Date.now();pick(id);lsSave();toast(`“${trips[id].name}” 불러옴`)}
   catch(err){toast('여행 정산 데이터 파일이 아니에요')}};
-{const raw=lsLoad();for(const k in raw){const t=norm(raw[k]);if(k==='sample'&&/^예시/.test(t.name))continue;trips[k]=t}if(raw.sample)lsSet(LS,JSON.stringify(trips));  loaded=true;const r=recall();pick(trips[r]?r:newest());renderAI();maskKey();if(!apiKey())$('#aiSet').open=true;checkHash()}
+{const raw=lsLoad();for(const k in raw){const t=norm(raw[k]);if(k==='sample'&&/^예시/.test(t.name))continue;trips[k]=t}if(raw.sample)lsSet(LS,JSON.stringify(trips));  loaded=true;const r=recall();pick(trips[r]?r:newest());renderAI();maskKey();
+  if(location.hash.startsWith('#v='))openView(location.hash.slice(3));else{if(!apiKey())$('#aiSet').open=true;checkHash()}}
 
 }
 </script>
