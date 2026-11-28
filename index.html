@@ -95,6 +95,8 @@ select,input{min-height:44px;border:1px solid var(--line);background:var(--paper
 .aig{display:grid;gap:10px;padding:6px 0 10px}.aig label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
 .ok{color:#1f7a4d}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ok{color:#6fd3a0}}:root[data-theme=dark] .ok{color:#6fd3a0}.no{color:var(--hot)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.sharep{display:grid;gap:8px;margin-top:12px}.sharep textarea{width:100%;min-height:84px;font-size:13px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink);word-break:break-all}
+.modal{position:fixed;inset:0;background:#0007;display:grid;place-items:center;z-index:20;padding:16px}.mbox{background:var(--paper);border-radius:16px;padding:22px;max-width:460px;width:100%;box-shadow:0 20px 60px #0005}.mbox p{margin:6px 0}#inInfo p:first-child{font-weight:700;font-size:17px}
 .bulk input{min-height:42px}
 body.hasbar .toast{bottom:calc(16px + var(--bh,160px))}
 body.hasbar .wrap{padding-bottom:calc(60px + var(--bh,160px))}
@@ -211,8 +213,9 @@ details summary{cursor:pointer;font-size:14px;color:var(--acc);margin-top:4px;mi
         <div id="tx"></div>
         <hr class="rule">
         <button class="btn pri" id="copy" style="width:100%">정산 결과 복사 (단톡방에 붙여넣기)</button>
-        <div class="tools"><button class="btn" id="exp">데이터 파일로 저장</button><button class="btn" id="imp">데이터 파일 불러오기</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
-        <p class="note">데이터 파일(.json)을 친구에게 보내면, 친구도 이 HTML 파일에서 불러와 같은 내역을 이어서 고칠 수 있어요.</p>
+        <div class="tools"><button class="btn pri" id="shareBtn">공유 링크 만들기</button><button class="btn" id="exp">데이터 파일로 저장</button><button class="btn" id="imp">데이터 파일 불러오기</button><input type="file" id="impFile" accept=".json,application/json" hidden></div>
+        <div id="sharePanel" class="sharep" hidden><textarea id="shareUrl" readonly aria-label="공유 링크"></textarea><div class="addrow"><button class="btn pri" id="shareCopy">링크 복사</button><button class="btn" id="shareSend" hidden>바로 보내기</button></div><p class="note" id="shareNote"></p></div>
+        <p class="note">공유 링크를 보내면 받은 사람이 같은 여행을 열어 고칠 수 있어요. 고친 사람이 다시 링크를 보내면, 같은 여행인지 알아보고 내용을 바꿀지 물어봐요.</p>
         <textarea id="copyBox" hidden readonly style="width:100%;min-height:160px;margin-top:10px;font-size:13px"></textarea>
       </section>
     </aside>
@@ -229,6 +232,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--acc);margin-top:4px;mi
   <div class="brow"><span class="bl">날짜</span><input type="date" id="bulkDate" aria-label="바꿀 날짜"><button class="btn pri" id="bulkApply">날짜 바꾸기</button></div>
   <div class="brow"><span class="bl">함께한 사람</span><div class="who" id="bulkWho"></div><button class="btn pri" id="bulkPeople">인원 적용</button></div>
 </div>
+<div class="modal" id="inModal" hidden role="dialog" aria-modal="true" aria-labelledby="inTitle"><div class="mbox"><h2 id="inTitle"></h2><div id="inInfo"></div><div class="addrow" id="inBtns"></div></div></div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastBtn" hidden>되돌리기</button></div>
 
 <script>
@@ -252,7 +256,7 @@ function norm(d){d=d||{};
   const members=[...new Set((Array.isArray(d.members)?d.members:[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.trim().slice(0,20)))].slice(0,30);
   const items=(Array.isArray(d.items)?d.items:[]).slice(0,800).map(i=>({id:String(i&&i.id||uid()),date:/^\d{4}-\d{2}-\d{2}$/.test(i&&i.date)?i.date:'',place:String(i&&i.place||'').slice(0,80),
     amount:Math.max(0,Math.round(Number(i&&i.amount)||0)),payer:members.includes(i&&i.payer)?i.payer:'',people:(Array.isArray(i&&i.people)?i.people:[]).filter(p=>members.includes(p))}));
-  return {name:String(d.name||'여행').slice(0,60),members,payer:members.includes(d.payer)?d.payer:(members[0]||''),items,sample:!!d.sample,updatedAt:Number(d.updatedAt)||0}}
+  return {name:String(d.name||'여행').slice(0,60),members,payer:members.includes(d.payer)?d.payer:(members[0]||''),items,sample:!!d.sample,sid:typeof d.sid==='string'&&/^[\w-]{4,40}$/.test(d.sid)?d.sid:'',updatedAt:Number(d.updatedAt)||0}}
 function blank(){return {name:'새 여행',members:[],payer:'',items:[],sample:false,updatedAt:Date.now()}}
 
 function status(t){$('#status').textContent=t}
@@ -464,6 +468,43 @@ JSON만 출력: {"items":[{"date":"2026-11-21","place":"가맹점명","amount":1
 $('#qClear').onclick=()=>{$('#queue').querySelectorAll('.q').forEach(r=>{const im=r.querySelector('img');im&&URL.revokeObjectURL(im.src);r.remove()})};
 const qObs=new MutationObserver(()=>{$('#qh').hidden=$('#queue').children.length<2});qObs.observe($('#queue'),{childList:true});
 /* ---------- 시작 ---------- */
+/* ---------- 공유 링크 ---------- */
+function b64u(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function ub64(str){str=str.replace(/-/g,'+').replace(/_/g,'/');while(str.length%4)str+='=';const b=atob(str),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function enc(obj){const bytes=new TextEncoder().encode(JSON.stringify(obj));
+  if(window.CompressionStream){try{const st=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));return 'z'+b64u(new Uint8Array(await new Response(st).arrayBuffer()))}catch(e){}}
+  return 'j'+b64u(bytes)}
+async function dec(code){const k=code[0],u=ub64(code.slice(1));let bytes=u;
+  if(k==='z'){if(!window.DecompressionStream)throw new Error('old');const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(st).arrayBuffer())}
+  else if(k!=='j')throw new Error('bad');return JSON.parse(new TextDecoder().decode(bytes))}
+const isFile=location.protocol==='file:';
+$('#shareBtn').onclick=async()=>{if(!T)return;if(!T.sid){T.sid=uid();change(false)}
+  const payload={v:1,trip:{name:T.name,sid:T.sid,members:T.members,payer:T.payer,updatedAt:T.updatedAt,items:T.items.map(i=>({date:i.date,place:i.place,amount:i.amount,payer:i.payer,people:i.people}))}};
+  const url=location.href.split('#')[0]+'#t='+await enc(payload);
+  $('#shareUrl').value=url;$('#sharePanel').hidden=false;$('#shareSend').hidden=!navigator.share;
+  $('#shareNote').textContent=isFile?'지금은 컴퓨터에 저장된 파일로 열어서, 다른 사람은 이 링크를 열 수 없어요. GitHub Pages 주소로 열고 다시 만들어 주세요.':`링크 길이 ${url.length.toLocaleString()}자 · 받은 사람이 열면 이 여행이 그대로 열려요. 내역을 고친 뒤에는 링크를 다시 만들어 보내 주세요. 링크 안에 내역이 들어 있으니 함께 정산할 사람에게만 보내세요.`;
+  $('#sharePanel').scrollIntoView({block:'nearest'})};
+$('#shareCopy').onclick=async()=>{const v=$('#shareUrl').value;try{await navigator.clipboard.writeText(v);toast('공유 링크를 복사했어요');return}catch(e){}
+  const ta=$('#shareUrl');ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}toast(ok?'공유 링크를 복사했어요':'링크를 길게 눌러 복사해 주세요')};
+$('#shareSend').onclick=async()=>{try{await navigator.share({title:T.name+' 정산',text:`[${T.name}] 더치페이 정산 내역이에요`,url:$('#shareUrl').value})}catch(e){}};
+function clearHash(){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}}
+function modal(title,lines,buttons){const m=$('#inModal');$('#inTitle').textContent=title;const info=$('#inInfo');info.textContent='';
+  lines.forEach(l=>{const p=document.createElement('p');p.textContent=l.t;if(l.warn)p.className='note';info.append(p)});
+  const bx=$('#inBtns');bx.textContent='';buttons.forEach(b=>{const el=document.createElement('button');el.className='btn'+(b.pri?' pri':b.ghost?' ghost':'');el.textContent=b.t;el.onclick=()=>{m.hidden=true;b.fn&&b.fn()};bx.append(el)});
+  m.hidden=false;bx.firstChild&&bx.firstChild.focus()}
+async function checkHash(){const h=location.hash;if(!h.startsWith('#t='))return;let d;
+  try{d=await dec(h.slice(3))}catch(e){clearHash();modal('공유 링크를 열 수 없어요',[{t:e&&e.message==='old'?'이 브라우저가 너무 오래돼서 링크를 풀 수 없어요. 최신 크롬이나 사파리로 열어 주세요.':'링크가 중간에 잘렸을 수 있어요. 보낸 사람에게 링크 전체를 다시 받아 주세요.'}],[{t:'닫기',pri:1}]);return}
+  clearHash();const t=norm(d&&d.trip);if(!t.members.length&&!t.items.length){toast('비어 있는 공유 링크예요');return}
+  const total=t.items.reduce((a,i)=>a+i.amount,0),when=t.updatedAt?new Date(t.updatedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const head={t:`“${t.name}” · ${t.items.length}건 · ${t.members.length}명 · 총 ${won(total)}`},sent={t:when?`보낸 쪽에서 마지막으로 고친 때: ${when}`:'',warn:1};
+  const mine=t.sid&&Object.keys(trips).find(k=>trips[k].sid===t.sid);
+  const addNew=keepSid=>{const id='t'+uid();t.updatedAt=Date.now();if(!keepSid)t.sid=uid();trips[id]=t;pick(id);lsSave();toast(`“${t.name}” 열었어요`)};
+  if(mine){const old=clone(trips[mine]);const myWhen=new Date(old.updatedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    modal('공유받은 여행',[head,sent,{t:`이 기기에 이미 같은 여행이 있어요 (내가 마지막으로 고친 때: ${myWhen}). 받은 내용으로 바꾸면 이 기기의 내용은 덮어써져요.`,warn:1}],
+      [{t:'받은 내용으로 바꾸기',pri:1,fn:()=>{t.updatedAt=Date.now();trips[mine]=t;pick(mine);lsSave();toast('받은 내용으로 바꿨어요',()=>{trips[mine]=old;pick(mine);lsSave()})}},
+       {t:'따로 새 여행으로 추가',fn:()=>addNew(false)},{t:'취소',ghost:1}])}
+  else modal('공유받은 여행',[head,sent].filter(x=>x.t),[{t:'열기',pri:1,fn:()=>addNew(true)},{t:'취소',ghost:1}])}
+window.addEventListener('hashchange',checkHash);
 $('#keyIn').addEventListener('focus',e=>{if(e.target.value.startsWith('••'))e.target.value=''});
 $('#provSel').onchange=()=>{lsSet(PROV,$('#provSel').value);renderAI();maskKey()};
 $('#keySave').onclick=()=>{const v=$('#keyIn').value.trim(),P=prov();
@@ -481,7 +522,7 @@ $('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
   try{const j=JSON.parse(await f.text());const d=j&&j.trip?j.trip:j;if(!d||!Array.isArray(d.members))throw 0;
     const id='t'+uid();trips[id]=norm(d);trips[id].sample=false;trips[id].updatedAt=Date.now();pick(id);lsSave();toast(`“${trips[id].name}” 불러옴`)}
   catch(err){toast('여행 정산 데이터 파일이 아니에요')}};
-{const raw=lsLoad();for(const k in raw){const t=norm(raw[k]);if(k==='sample'&&/^예시/.test(t.name))continue;trips[k]=t}if(raw.sample)lsSet(LS,JSON.stringify(trips));  loaded=true;const r=recall();pick(trips[r]?r:newest());renderAI();maskKey();if(!apiKey())$('#aiSet').open=true}
+{const raw=lsLoad();for(const k in raw){const t=norm(raw[k]);if(k==='sample'&&/^예시/.test(t.name))continue;trips[k]=t}if(raw.sample)lsSet(LS,JSON.stringify(trips));  loaded=true;const r=recall();pick(trips[r]?r:newest());renderAI();maskKey();if(!apiKey())$('#aiSet').open=true;checkHash()}
 
 }
 </script>
