@@ -221,7 +221,8 @@ details summary{cursor:pointer;font-size:14px;color:var(--acc);margin-top:4px;mi
             <label>AI 서비스<select id="provSel"><option value="gemini">Google Gemini · 무료 사용량 있음</option><option value="claude">Anthropic Claude · 유료(가입 시 무료 크레딧)</option></select></label>
             <label><span id="keyLabel">API 키</span><input type="password" id="keyIn" autocomplete="off" spellcheck="false"></label>
             <label>모델<select id="modelSel"></select></label>
-            <div class="addrow"><button class="btn pri" id="keySave">저장</button><button class="btn ghost danger" id="keyDel">키 지우기</button></div>
+            <div class="addrow"><button class="btn pri" id="keySave">저장</button><button class="btn ghost danger" id="keyDel">키 지우기</button><button class="btn" id="famBtn">가족용 설정 링크 만들기</button></div>
+            <div id="famPanel" class="sharep" hidden><b>가족용 AI 설정 링크</b><textarea id="famUrl" readonly aria-label="가족용 설정 링크"></textarea><div class="addrow"><button class="btn pri" id="famCopy">링크 복사</button><button class="btn" id="famSend" hidden>바로 보내기</button></div><p class="note" id="famNote" style="color:var(--hot)"></p></div>
             <p class="note" id="provNote"></p>
             <p class="note">키는 이 브라우저에만 저장되고 HTML 파일에는 들어가지 않아요. 파일을 친구에게 보내도 키는 함께 가지 않아요. 캡처 이미지는 인식할 때만 고른 AI 서비스로 보내져요.</p>
           </div>
@@ -558,7 +559,7 @@ async function openCode(code){let d;try{d=await dec(code)}catch(e){modal('공유
       [{t:'받은 내용으로 바꾸기',pri:1,fn:()=>{t.updatedAt=Date.now();trips[mine]=t;pick(mine);lsSave();toast('받은 내용으로 바꿨어요',()=>{trips[mine]=old;pick(mine);lsSave()})}},
        {t:'따로 새 여행으로 추가',fn:()=>addNew(false)},{t:'취소',ghost:1}])}
   else modal('공유받은 여행',[head,sent].filter(x=>x.t),[{t:'열기',pri:1,fn:()=>addNew(true)},{t:'취소',ghost:1}])}
-window.addEventListener('hashchange',()=>{const h=location.hash;if(h.startsWith('#v='))openView(h.slice(3));else if(VIEW)location.reload();else checkHash()});
+window.addEventListener('hashchange',()=>{const h=location.hash;if(h.startsWith('#k=')){if(VIEW){location.reload();return}checkKeyHash();return}if(h.startsWith('#v='))openView(h.slice(3));else if(VIEW)location.reload();else checkHash()});
 function openPaste(){const m=$('#pasteModal');$('#pasteIn').value='';$('#pasteErr').textContent='';m.hidden=false;$('#pasteIn').focus()}
 $('#pasteBtn').onclick=openPaste;$('#pasteBtn2').onclick=openPaste;$('#imp2').onclick=()=>$('#impFile').click();$('#pasteCancel').onclick=()=>$('#pasteModal').hidden=true;
 $('#pasteOk').onclick=()=>{const c=extractCode($('#pasteIn').value);if(!c){$('#pasteErr').textContent='공유 링크를 찾지 못했어요. 받은 메시지나 링크를 통째로 붙여넣어 주세요.';return}$('#pasteModal').hidden=true;if(c.startsWith('V:'))location.hash='v='+c.slice(2);else openCode(c)};
@@ -616,6 +617,20 @@ function renderAcct(){if(!T)return;const box=$('#acctList');if(!box)return;const
   box.innerHTML=T.members.length?T.members.map(m=>{const bal=Math.round(P[m].paid-P[m].owe);return `<label class="arow"><span><b>${esc(m)}</b>${bal>0?'<small class="arcv">받을 돈 있음</small>':''}</span><input data-acct="${esc(m)}" value="${esc(T.accounts[m]||'')}" placeholder="은행 계좌번호 예금주" autocomplete="off"></label>`}).join(''):'<p class="sub">사람을 먼저 추가해 주세요.</p>'}
 $('#acctList').addEventListener('input',e=>{const m=e.target.dataset.acct;if(m===undefined||!T)return;if(!T.accounts)T.accounts={};const v=e.target.value.slice(0,60);if(v.trim())T.accounts[m]=v;else delete T.accounts[m];
   change(false);$('#acctState').textContent=`${T.members.filter(x=>T.accounts[x]).length}명 등록됨`});
+/* ---------- 가족용 AI 설정 링크 ---------- */
+function encKey(o){return b64u(new TextEncoder().encode(JSON.stringify(o)))}
+function decKey(c){const o=JSON.parse(new TextDecoder().decode(ub64(c)));if(!o||!['gemini','claude'].includes(o.p)||typeof o.k!=='string'||!o.k||o.k.length>200)throw 0;return o}
+$('#famBtn').onclick=()=>{const k=apiKey();if(!k){toast('먼저 내 API 키를 저장해 주세요');return}
+  const url=location.href.split('#')[0]+'#k='+encKey({v:1,p:prov(),k,m:model()});
+  $('#famUrl').value=url;$('#famPanel').hidden=false;$('#famSend').hidden=!navigator.share;
+  $('#famNote').textContent=isFile?'지금은 컴퓨터에 저장된 파일로 열어서, 가족이 이 링크를 열 수 없어요. GitHub Pages 주소로 열고 다시 만들어 주세요.':'이 링크에는 내 API 키가 들어 있어요. 가족에게 1:1로만 보내고, 여러 사람이 있는 단톡방에는 올리지 마세요. 링크를 받은 기기는 내 무료 사용량을 함께 써요.'};
+$('#famCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#famUrl').value);toast('가족용 설정 링크를 복사했어요');return}catch(e){}const ta=$('#famUrl');ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}toast(ok?'복사했어요':'링크를 길게 눌러 복사해 주세요')};
+$('#famSend').onclick=async()=>{try{await navigator.share({title:'더치페이 AI 설정',text:'이 링크를 누르면 더치페이에 AI 인식이 설정돼요.',url:$('#famUrl').value})}catch(e){}};
+function checkKeyHash(){const h=location.hash;if(!h.startsWith('#k='))return false;clearHash();let o;
+  try{o=decKey(h.slice(3))}catch(e){modal('AI 설정 링크를 열 수 없어요',[{t:'링크가 잘렸거나 손상됐어요. 보낸 사람에게 다시 받아 주세요.'}],[{t:'닫기',pri:1}]);return true}
+  const name=o.p==='gemini'?'Gemini':'Claude',had=lsGet(KEYNAME[o.p]);
+  modal('AI 인식 설정',[{t:`${name} AI 인식을 이 기기에 설정할까요?`},{t:'설정하면 캡처를 올릴 때 키를 넣지 않아도 AI가 내역을 읽어요. 키는 이 기기에만 저장돼요.'+(had?' 이 기기에 이미 넣어 둔 키는 바뀌어요.':''),warn:1}],
+    [{t:'설정하기',pri:1,fn:()=>{lsSet(KEYNAME[o.p],o.k);lsSet(PROV,o.p);if(MODELS_BY[o.p].some(x=>x[0]===o.m))lsSet('travel-settle-model-'+o.p,o.m);renderAI();maskKey();$('#aiSet').open=false;toast('AI 인식을 설정했어요')}},{t:'취소',ghost:1}]);return true}
 $('#keyIn').addEventListener('focus',e=>{if(e.target.value.startsWith('••'))e.target.value=''});
 $('#provSel').onchange=()=>{lsSet(PROV,$('#provSel').value);renderAI();maskKey()};
 $('#keySave').onclick=()=>{const v=$('#keyIn').value.trim(),P=prov();
@@ -634,7 +649,7 @@ $('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
     const id='t'+uid();trips[id]=norm(d);trips[id].sample=false;trips[id].updatedAt=Date.now();pick(id);lsSave();toast(`“${trips[id].name}” 불러옴`)}
   catch(err){toast('여행 정산 데이터 파일이 아니에요')}};
 {const raw=lsLoad();for(const k in raw){const t=norm(raw[k]);if(k==='sample'&&/^예시/.test(t.name))continue;trips[k]=t}if(raw.sample)lsSet(LS,JSON.stringify(trips));  loaded=true;const r=recall();pick(trips[r]?r:newest());renderAI();maskKey();
-  if(location.hash.startsWith('#v='))openView(location.hash.slice(3));else{if(!apiKey())$('#aiSet').open=true;checkHash()}}
+  if(location.hash.startsWith('#v='))openView(location.hash.slice(3));else if(!checkKeyHash()){if(!apiKey())$('#aiSet').open=true;checkHash()}}
 
 }
 </script>
