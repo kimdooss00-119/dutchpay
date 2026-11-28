@@ -12,6 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -145,6 +146,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--acc);margin-top:4px;mi
     <div class="trip">
       <select id="tripSel" aria-label="여행 선택"></select>
       <button class="btn" id="newTrip">＋ 새 여행</button>
+      <button class="btn" id="pasteBtn">받은 링크 열기</button>
       <button class="btn ghost danger" id="delTrip">이 여행 삭제</button>
       <div class="status" id="status">이 브라우저에 저장돼요</div>
     </div>
@@ -232,6 +234,7 @@ details summary{cursor:pointer;font-size:14px;color:var(--acc);margin-top:4px;mi
   <div class="brow"><span class="bl">날짜</span><input type="date" id="bulkDate" aria-label="바꿀 날짜"><button class="btn pri" id="bulkApply">날짜 바꾸기</button></div>
   <div class="brow"><span class="bl">함께한 사람</span><div class="who" id="bulkWho"></div><button class="btn pri" id="bulkPeople">인원 적용</button></div>
 </div>
+<div class="modal" id="pasteModal" hidden role="dialog" aria-modal="true" aria-labelledby="pasteTitle"><div class="mbox"><h2 id="pasteTitle">받은 링크 열기</h2><p class="note">카톡 등으로 받은 공유 링크나 메시지를 통째로 붙여넣어 주세요. 링크가 중간에 끊겨 보여도 메시지 전체를 복사하면 열려요.</p><textarea id="pasteIn" style="width:100%;min-height:120px;margin:8px 0;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink)"></textarea><p class="note" id="pasteErr" style="color:var(--hot)"></p><div class="addrow"><button class="btn pri" id="pasteOk">열기</button><button class="btn ghost" id="pasteCancel">취소</button></div></div></div>
 <div class="modal" id="inModal" hidden role="dialog" aria-modal="true" aria-labelledby="inTitle"><div class="mbox"><h2 id="inTitle"></h2><div id="inInfo"></div><div class="addrow" id="inBtns"></div></div></div>
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastBtn" hidden>되돌리기</button></div>
 
@@ -471,30 +474,41 @@ const qObs=new MutationObserver(()=>{$('#qh').hidden=$('#queue').children.length
 /* ---------- 공유 링크 ---------- */
 function b64u(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 function ub64(str){str=str.replace(/-/g,'+').replace(/_/g,'/');while(str.length%4)str+='=';const b=atob(str),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-async function enc(obj){const bytes=new TextEncoder().encode(JSON.stringify(obj));
-  if(window.CompressionStream){try{const st=new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));return 'z'+b64u(new Uint8Array(await new Response(st).arrayBuffer()))}catch(e){}}
-  return 'j'+b64u(bytes)}
-async function dec(code){const k=code[0],u=ub64(code.slice(1));let bytes=u;
-  if(k==='z'){if(!window.DecompressionStream)throw new Error('old');const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));bytes=new Uint8Array(await new Response(st).arrayBuffer())}
-  else if(k!=='j')throw new Error('bad');return JSON.parse(new TextDecoder().decode(bytes))}
+async function zip(u){if(window.fflate)return fflate.deflateSync(u,{level:9});if(window.CompressionStream){const st=new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}return null}
+async function unzip(u){if(window.fflate)return fflate.inflateSync(u);if(window.DecompressionStream){const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}throw {code:'old'}}
+function pack(t){const ms=t.members,dates=t.items.map(i=>i.date).filter(Boolean).sort(),base=dates[0]||'',d0=base?Date.parse(base):0,pl=[...new Set(t.items.map(i=>i.place))];
+  return [2,t.name,t.sid,Math.round((t.updatedAt||0)/1000),ms,ms.indexOf(t.payer),base.replace(/-/g,''),pl,
+    t.items.flatMap(i=>[i.date?Math.round((Date.parse(i.date)-d0)/864e5):-1,pl.indexOf(i.place),i.amount,ms.indexOf(i.payer),ms.reduce((m,p,k)=>i.people.includes(p)?m+2**k:m,0)])]}
+function unpack(a){if(!Array.isArray(a)||a[0]!==2)throw {code:'bad'};const [,name,sid,upd,ms,pi,base,pl,f]=a,items=[];
+  const d0=/^\d{8}$/.test(base)?Date.UTC(+base.slice(0,4),+base.slice(4,6)-1,+base.slice(6,8)):0;
+  for(let k=0;k+4<f.length;k+=5){const off=f[k],dt=off<0||!d0?'':new Date(d0+off*864e5).toISOString().slice(0,10);
+    items.push({date:dt,place:pl[f[k+1]]||'',amount:f[k+2],payer:ms[f[k+3]]||'',people:ms.filter((p,j)=>Math.floor(f[k+4]/2**j)%2===1)})}
+  return {name,sid,members:ms,payer:ms[pi]||'',updatedAt:upd*1000,items}}
+async function enc(t){const b=b64u(await zip(new TextEncoder().encode(JSON.stringify(pack(t)))));return 'y'+b+'.'+b.length.toString(36)}
+async function dec(code){code=code.replace(/\s+/g,'');const k=code[0];
+  if(k==='y'){const dot=code.lastIndexOf('.');if(dot<0)throw {code:'trunc'};const b=code.slice(1,dot);if(b.length.toString(36)!==code.slice(dot+1))throw {code:'trunc'};
+    let raw;try{raw=await unzip(ub64(b))}catch(e){if(e&&e.code)throw e;throw {code:'trunc'}}return unpack(JSON.parse(new TextDecoder().decode(raw)))}
+  if(k==='z'||k==='j'){let u;try{u=ub64(code.slice(1));if(k==='z')u=await unzip(u);return (JSON.parse(new TextDecoder().decode(u))||{}).trip}catch(e){if(e&&e.code==='old')throw e;throw {code:'trunc'}}}
+  throw {code:'bad'}}
+function extractCode(text){const t=String(text||'').replace(/\s+/g,'');const m=/#t=([A-Za-z0-9_.\-]+)/.exec(t)||/^([yzj][A-Za-z0-9_.\-]{16,})$/.exec(t);return m?m[1]:null}
 const isFile=location.protocol==='file:';
 $('#shareBtn').onclick=async()=>{if(!T)return;if(!T.sid){T.sid=uid();change(false)}
-  const payload={v:1,trip:{name:T.name,sid:T.sid,members:T.members,payer:T.payer,updatedAt:T.updatedAt,items:T.items.map(i=>({date:i.date,place:i.place,amount:i.amount,payer:i.payer,people:i.people}))}};
-  const url=location.href.split('#')[0]+'#t='+await enc(payload);
+  const url=location.href.split('#')[0]+'#t='+await enc(T);
   $('#shareUrl').value=url;$('#sharePanel').hidden=false;$('#shareSend').hidden=!navigator.share;
   $('#shareNote').textContent=isFile?'지금은 컴퓨터에 저장된 파일로 열어서, 다른 사람은 이 링크를 열 수 없어요. GitHub Pages 주소로 열고 다시 만들어 주세요.':`링크 길이 ${url.length.toLocaleString()}자 · 받은 사람이 열면 이 여행이 그대로 열려요. 내역을 고친 뒤에는 링크를 다시 만들어 보내 주세요. 링크 안에 내역이 들어 있으니 함께 정산할 사람에게만 보내세요.`;
   $('#sharePanel').scrollIntoView({block:'nearest'})};
 $('#shareCopy').onclick=async()=>{const v=$('#shareUrl').value;try{await navigator.clipboard.writeText(v);toast('공유 링크를 복사했어요');return}catch(e){}
   const ta=$('#shareUrl');ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}toast(ok?'공유 링크를 복사했어요':'링크를 길게 눌러 복사해 주세요')};
-$('#shareSend').onclick=async()=>{try{await navigator.share({title:T.name+' 정산',text:`[${T.name}] 더치페이 정산 내역이에요`,url:$('#shareUrl').value})}catch(e){}};
+$('#shareSend').onclick=async()=>{try{await navigator.share({title:T.name+' 정산',text:`[${T.name}] 더치페이 정산 내역이에요. 링크가 안 열리면 이 메시지를 통째로 복사해서 더치페이의 ‘받은 링크 열기’에 붙여넣어 주세요.`,url:$('#shareUrl').value})}catch(e){}};
 function clearHash(){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}}
 function modal(title,lines,buttons){const m=$('#inModal');$('#inTitle').textContent=title;const info=$('#inInfo');info.textContent='';
   lines.forEach(l=>{const p=document.createElement('p');p.textContent=l.t;if(l.warn)p.className='note';info.append(p)});
   const bx=$('#inBtns');bx.textContent='';buttons.forEach(b=>{const el=document.createElement('button');el.className='btn'+(b.pri?' pri':b.ghost?' ghost':'');el.textContent=b.t;el.onclick=()=>{m.hidden=true;b.fn&&b.fn()};bx.append(el)});
   m.hidden=false;bx.firstChild&&bx.firstChild.focus()}
-async function checkHash(){const h=location.hash;if(!h.startsWith('#t='))return;let d;
-  try{d=await dec(h.slice(3))}catch(e){clearHash();modal('공유 링크를 열 수 없어요',[{t:e&&e.message==='old'?'이 브라우저가 너무 오래돼서 링크를 풀 수 없어요. 최신 크롬이나 사파리로 열어 주세요.':'링크가 중간에 잘렸을 수 있어요. 보낸 사람에게 링크 전체를 다시 받아 주세요.'}],[{t:'닫기',pri:1}]);return}
-  clearHash();const t=norm(d&&d.trip);if(!t.members.length&&!t.items.length){toast('비어 있는 공유 링크예요');return}
+async function checkHash(){const h=location.hash;if(!h.startsWith('#t='))return;clearHash();openCode(h.slice(3))}
+function failMsg(e){const c=e&&e.code;return c==='old'?'이 브라우저가 너무 오래돼서 링크를 풀 수 없어요. 최신 크롬이나 사파리로 열어 주세요.':c==='trunc'?'링크 끝부분이 잘려서 들어왔어요. 메신저가 긴 링크를 자르는 경우가 있어요. 보낸 사람에게 받은 메시지를 통째로 길게 눌러 복사한 뒤, 맨 위 ‘받은 링크 열기’에 붙여넣어 보세요.':'더치페이 공유 링크가 아니거나 내용이 손상됐어요.'}
+async function openCode(code){let d;try{d=await dec(code)}catch(e){modal('공유 링크를 열 수 없어요',[{t:failMsg(e)}],[{t:'붙여넣어 열기',pri:1,fn:openPaste},{t:'닫기',ghost:1}]);return}
+  const t=norm(d);if(!t.members.length&&!t.items.length){toast('비어 있는 공유 링크예요');return}
   const total=t.items.reduce((a,i)=>a+i.amount,0),when=t.updatedAt?new Date(t.updatedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
   const head={t:`“${t.name}” · ${t.items.length}건 · ${t.members.length}명 · 총 ${won(total)}`},sent={t:when?`보낸 쪽에서 마지막으로 고친 때: ${when}`:'',warn:1};
   const mine=t.sid&&Object.keys(trips).find(k=>trips[k].sid===t.sid);
@@ -505,6 +519,9 @@ async function checkHash(){const h=location.hash;if(!h.startsWith('#t='))return;
        {t:'따로 새 여행으로 추가',fn:()=>addNew(false)},{t:'취소',ghost:1}])}
   else modal('공유받은 여행',[head,sent].filter(x=>x.t),[{t:'열기',pri:1,fn:()=>addNew(true)},{t:'취소',ghost:1}])}
 window.addEventListener('hashchange',checkHash);
+function openPaste(){const m=$('#pasteModal');$('#pasteIn').value='';$('#pasteErr').textContent='';m.hidden=false;$('#pasteIn').focus()}
+$('#pasteBtn').onclick=openPaste;$('#pasteCancel').onclick=()=>$('#pasteModal').hidden=true;
+$('#pasteOk').onclick=()=>{const c=extractCode($('#pasteIn').value);if(!c){$('#pasteErr').textContent='공유 링크를 찾지 못했어요. 받은 메시지나 링크를 통째로 붙여넣어 주세요.';return}$('#pasteModal').hidden=true;openCode(c)};
 $('#keyIn').addEventListener('focus',e=>{if(e.target.value.startsWith('••'))e.target.value=''});
 $('#provSel').onchange=()=>{lsSet(PROV,$('#provSel').value);renderAI();maskKey()};
 $('#keySave').onclick=()=>{const v=$('#keyIn').value.trim(),P=prov();
